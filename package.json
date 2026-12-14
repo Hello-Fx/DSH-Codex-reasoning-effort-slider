@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-codex-reasoning-effort-slider",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Nachoneko_miao",
   "description": "Replicate the Codex desktop version's reasoning depth adjustment slider 1:1 in DeepSeek Harness.",
   "private": true,
@@ -14,8 +14,11 @@
     "./locale/*.json": "./locale/*.json"
   },
   "files": ["index.js", "client.js", "cordis.patch.yml", "icon.svg", "locale", "README.md", "LICENSE"],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
   "peerDependencies": {
-    "@deepseek-ai/dsh": ">=0.2.0-rc.2"
+    "@deepseek-ai/dsh": "^0.3.0-rc.2"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {
@@ -30,7 +33,11 @@
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-model-selection",
-        "@deepseek-ai/dsh-client-locale"
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-api-remotes"
       ]
     }
   }
