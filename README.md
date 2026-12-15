@@ -1,5 +1,7 @@
 # DSH Codex reasoning effort slider
 
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 你是否认为 DeepSeek Harness 原版的推理调节过于简陋？
 
 你是否因为用不起昂贵的 Astra 而感到遗憾？
@@ -23,22 +25,16 @@
 | :---: | :---: |
 | ![Codex 原版](gif/Codex.gif) | ![本插件](gif/Deepseek%20Harness.gif) |
 
-
-
-B 站视频演示：。
-
-
 ## 安装方法
 
 支持 DeepSeek Harness Desktop **0.3.0-rc.2 及 0.3.x**。已在 Windows 11 + 0.3.0-rc.2 上实测通过。
 
-通过 Harness 官方的插件管理页面安装，无需命令行：
+通过 Harness 官方的插件管理页面安装：
 
-1. 在本仓库下载插件
-2. 打开 DeepSeek Harness，点击侧边栏的 **插件 → 添加插件**。
-3. 在安装输入框中粘贴插件文件夹的**完整路径**，不是 ZIP 文件或 `package.json` 文件的路径，或是粘贴本仓库的地址。
-4. 阅读并勾选信任确认，点击 **安装**，完成后点击 **立即启用**。若提示需要重启，按提示重启 Harness。
-5. 点击会话输入栏下方的模型名称，若展开推理强度滑块则安装成功。
+1. 打开 DeepSeek Harness，点击侧边栏的 **插件 → 添加插件**。
+2. 在安装输入框中粘贴本仓库的地址。
+3. 阅读并勾选信任确认，点击 **安装**，完成后点击 **立即启用**。若提示需要重启，按提示重启 Harness。
+4. 点击会话输入栏下方的模型名称，若展开推理强度滑块则安装成功。
 
 安装后不要移动或删除插件文件夹。
 
@@ -50,6 +46,32 @@ B 站视频演示：。
 
 卸载时，打开 **插件** 页面，找到 **DSH Codex reasoning effort slider**，进入详情后点击 **卸载** 并确认。只想暂时关闭时，关闭插件的启用开关即可。
 
+## 开发
+
+源码位于 `src/`，仓库根目录的 `client.js` 是由构建脚本生成的浏览器产物，请勿直接修改。修改源码后运行：
+
+```bash
+npm install
+npm run build
+```
+
+目录结构：
+
+```text
+src/
+  index.js         插件注册与设置入口
+  constants.js     共享常量
+  locale.js        中英文文案
+  icons.js         SVG 图标
+  runtime.js       React 与宿主 UI 基元
+  selector/        推理滑块组件、状态推导、模型菜单、团队确认弹窗
+    hooks/         弹层布局与粒子动画
+  settings/        设置页与开关行
+  styles/          组件样式
+scripts/
+  build-client.mjs 生成 client.js
+```
+
 ## 作者的话
 
-最近看到网上有很多拉满推理滑块并开启fast给astra发你好的人，且看到也有其他人为Deepseek Harness移植了滑块，但在我看来，他们有的过于花里胡哨，有的也不和我胃口，于是自己照着Codex 1 : 1写了一个，若不喜欢我这种朴素的风格，大可可以尝试其他插件，最后祝大家使用愉快，也不要忘记在右上角为本仓库点上一颗Star，谢谢！
+最近看到网上有很多拉满推理滑块并开启 fast 给 astra 发你好的人，且看到也有其他人为 DeepSeek Harness 移植了滑块，但在我看来，他们有的过于花里胡哨，有的也不合我胃口，于是自己照着 Codex 1:1 写了一个，若不喜欢我这种朴素的风格，大可以尝试其他插件，最后祝大家使用愉快，也不要忘记在右上角为本仓库点上一颗 Star，谢谢！

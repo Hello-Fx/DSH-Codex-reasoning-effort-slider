@@ -1,0 +1,15 @@
+.dsh-codex-reasoning-effort-slider-settings-page{display:flex;flex-direction:column;gap:16px;width:100%;max-width:760px;min-width:0;padding:8px 0;color:var(--dsw-alias-label-primary)}
+.dsh-codex-reasoning-effort-slider-settings-page-title{margin:0;font-size:18px;line-height:28px;font-weight:500}
+.dsh-codex-reasoning-effort-slider-settings-card{min-width:0;padding:0 16px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
+.dsh-codex-reasoning-effort-slider-settings-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0;font-family:var(--dsw-font-family)}
+.dsh-codex-reasoning-effort-slider-settings-row+.dsh-codex-reasoning-effort-slider-settings-row{border-top:.5px solid var(--dsw-alias-border-l1)}
+.dsh-codex-reasoning-effort-slider-settings-copy{min-width:0}
+.dsh-codex-reasoning-effort-slider-settings-title{font-size:14px;line-height:20px;color:var(--dsw-alias-label-primary)}
+.dsh-codex-reasoning-effort-slider-settings-description{margin-top:4px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
+.dsh-codex-reasoning-effort-slider-settings-error{margin-top:4px;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px}
+.dsh-codex-reasoning-effort-slider-settings-switch{box-sizing:border-box;position:relative;flex:none;width:36px;height:20px;padding:2px;border:0;border-radius:999px;corner-shape:round;background:var(--dsw-alias-border-l3);cursor:pointer}
+.dsh-codex-reasoning-effort-slider-settings-switch[aria-checked="true"]{background:var(--dsw-alias-brand-primary)}
+.dsh-codex-reasoning-effort-slider-settings-switch:disabled{cursor:default;opacity:.5}
+.dsh-codex-reasoning-effort-slider-settings-switch:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
+.dsh-codex-reasoning-effort-slider-settings-switch-thumb{display:block;width:16px;height:16px;border-radius:50%;corner-shape:round;background:var(--dsw-alias-switch-thumb);transition:transform 120ms ease}
+.dsh-codex-reasoning-effort-slider-settings-switch[aria-checked="true"] .dsh-codex-reasoning-effort-slider-settings-switch-thumb{transform:translateX(16px);background:var(--dsw-alias-label-primary-foreground)}
