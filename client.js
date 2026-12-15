@@ -3,32 +3,52 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const ReactDOM = require('react-dom');
+    const { Button, Modal } = require('@deepseek-ai/dsh-client-ui-primitives/client');
     const h = React.createElement;
     const { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } = React;
     const NS = 'dsh-codex-reasoning-effort-slider';
     const zh = {
       choose: '选择模型', effort: '思考等级', providerDefault: 'Default', sectionLabel: '思考强度滑块', fast: '1.5倍速', usage: '用量更多', visual: '(无实际作用)',
+      team: '智能体团队协作', teamHint: '共享任务板协作', teamBusy: '模型正在输出，稍后再试',
+      teamTurningOn: '正在开启团队…', teamOn: '已开启智能体团队协作', teamFail: '无法确认智能体团队协作设置已保存，请重试',
+      teamSaveFailed: '无法确认智能体团队协作设置已保存，请重试：{message}',
+      disableTitle: '确认关闭智能体团队协作？',
+      disableDescription: '对话过程中关闭智能体团队协作，将停止共享任务工具和团队协调指令。',
+      disableWarning: '关闭后可能影响缓存复用、增加后续 token 用量与开销，并影响当前任务的协作效果。',
+      disableCancel: '取消', disableConfirm: '确认关闭', disableClose: '关闭',
       reset: '重置为默认', warning: '更快消耗使用额度', model: '切换模型', back: '返回',
       loading: '正在加载模型', empty: '没有可用模型', unsupported: '此模型未提供思考等级',
       retry: '重试', busy: '正在切换', failed: '切换失败', unavailable: '此会话不能切换模型',
       ultraLabelTitle: '将最高思考强度显示为 “Ultra”',
       ultraLabelDescription: '仅改变显示名称，实际提交的思考强度档位不变。',
-      ultraLabelFailed: '保存失败，请重试'
+      teamButtonTitle: '将 Fast（1.5倍速）按钮替换为智能体团队协作',
+      teamButtonDescription: '开启后，在支持智能体团队协作的会话中原 Fast 按钮变为团队开关，保留“用量更多”提示与开启后的动画；关闭后恢复 Fast 按钮。',
+      settingsFailed: '保存失败，请重试'
     };
     const en = {
       choose: 'Select model', effort: 'Reasoning effort', providerDefault: 'Default', sectionLabel: 'Reasoning effort slider', fast: '1.5x speed', usage: 'Uses more quota', visual: '(No actual effect)',
+      team: 'Agent teamwork', teamHint: 'Shared task board', teamBusy: 'The model is still replying. Try again in a moment',
+      teamTurningOn: 'Turning teamwork on…', teamOn: 'Agent teamwork on', teamFail: 'Could not confirm Agent teamwork was saved. Try again.',
+      teamSaveFailed: 'Could not confirm the agent teamwork setting was saved. Try again: {message}',
+      disableTitle: 'Disable agent teamwork?',
+      disableDescription: 'Disabling agent teamwork during a conversation stops the use of shared task tools and team coordination instructions.',
+      disableWarning: 'Disabling it may affect cache reuse, increase subsequent token usage and costs, and affect collaboration on the current task.',
+      disableCancel: 'Cancel', disableConfirm: 'Disable', disableClose: 'Close',
       reset: 'Reset to default', warning: 'Consumes usage quota faster', model: 'Switch model', back: 'Back',
       loading: 'Loading models', empty: 'No available models', unsupported: 'No reasoning levels for this model',
       retry: 'Retry', busy: 'Switching', failed: 'Selection failed', unavailable: 'Model selection unavailable',
       ultraLabelTitle: 'Show the highest reasoning effort as "Ultra"',
       ultraLabelDescription: 'Changes only the displayed name; the submitted reasoning effort stays the same.',
-      ultraLabelFailed: 'Could not save. Try again.'
+      teamButtonTitle: 'Replace the Fast (1.5x speed) button with Agent teamwork',
+      teamButtonDescription: 'When on, the Fast button in sessions that support Agent teamwork becomes a teamwork toggle while keeping the "Uses more quota" hint and activation animation. Turn it off to restore Fast.',
+      settingsFailed: 'Could not save. Try again.'
     };
     // 与原生模型选择控件一致：只有这两个 provider 默认隐藏 off，除非它是模型的默认档位。
     const OFF_HIDDEN_PROVIDERS = new Set(['deepseek-account', 'deepseek-official']);
     const PROVIDER_DEFAULT = '__dsh_codex_provider_default__';
     const SETTINGS_ENTRY = NS;
     const ULTRA_LABEL_FIELD = 'ultraLabel';
+    const TEAM_BUTTON_FIELD = 'teamButton';
     const SETTINGS_SECTION = 'reasoning-effort-slider';
     const styles = `
       .dsh-codex-reasoning-effort-slider-root{position:relative;display:inline-flex;font-family:var(--dsw-font-family);font-size:14px;letter-spacing:0}
@@ -42,8 +62,11 @@ window.__ModuleLoader__.load({
       .dsh-codex-reasoning-effort-slider-caption{display:var(--dsh-composer-model-text-display,inline);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .dsh-codex-reasoning-effort-slider-trigger.ultra .dsh-codex-reasoning-effort-slider-trigger-effort{color:#9c4ce3}
       .dsh-codex-reasoning-effort-slider-trigger-bolt{width:14px;height:16px;flex:none;fill:currentColor;stroke:currentColor;stroke-width:.7;stroke-linejoin:round;color:var(--dsw-alias-label-primary)}
+      .dsh-codex-reasoning-effort-slider-trigger-team{width:14px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--dsw-alias-label-primary)}
+      .dsh-codex-reasoning-effort-slider-trigger-team circle{fill:currentColor;stroke-width:1.4}
       .dsh-codex-reasoning-effort-slider-compact{display:var(--dsh-composer-model-icon-display,none)}
       .dsh-codex-reasoning-effort-slider-root button:disabled,.dsh-codex-reasoning-effort-slider-popup button:disabled{cursor:default;opacity:.5}
+      .dsh-codex-reasoning-effort-slider-root button[aria-disabled=true],.dsh-codex-reasoning-effort-slider-popup button[aria-disabled=true]{cursor:default;opacity:.5}
       .dsh-codex-reasoning-effort-slider-root button:focus-visible,.dsh-codex-reasoning-effort-slider-popup button:focus-visible,.dsh-codex-reasoning-effort-slider-rail:focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:2px}
       .dsh-codex-reasoning-effort-slider-popup{font-family:var(--dsw-font-family);font-size:14px;letter-spacing:0;position:fixed;bottom:var(--dsh-codex-reasoning-effort-slider-bottom,40px);left:var(--dsh-codex-reasoning-effort-slider-left,12px);width:272px;max-width:calc(100vw - 24px);height:var(--dsh-codex-reasoning-effort-slider-height,104px);max-height:calc(100vh - var(--dsh-codex-reasoning-effort-slider-bottom,40px) - 12px);padding:0;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2));border-radius:14px;box-shadow:var(--dsw-elevation-panel);backdrop-filter:var(--dsw-menu-backdrop-filter);z-index:1100;transform-origin:bottom left;transition:opacity .18s ease,transform .18s ease,height .2s cubic-bezier(.2,.8,.2,1),visibility 0s}
       .dsh-codex-reasoning-effort-slider-popup.closed{opacity:0;pointer-events:none;visibility:hidden;transform:translateY(5px) scale(.98);transition-delay:0s,0s,0s,.18s}
@@ -59,6 +82,8 @@ window.__ModuleLoader__.load({
       .dsh-codex-reasoning-effort-slider-fast.active{color:#3988f6}.dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-fast.active{color:#9b48eb}
       .dsh-codex-reasoning-effort-slider-bolt{width:15px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
       .dsh-codex-reasoning-effort-slider-fast.active .dsh-codex-reasoning-effort-slider-bolt{fill:currentColor;stroke-width:.7}
+      .dsh-codex-reasoning-effort-slider-team{width:15px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+      .dsh-codex-reasoning-effort-slider-team circle{fill:currentColor;stroke-width:1.4}
       .dsh-codex-reasoning-effort-slider-model-link{position:absolute;left:43px;right:43px;top:8px;height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 4px;background:transparent;border-radius:5px;transition:opacity .2s ease}
       .dsh-codex-reasoning-effort-slider-model-link:hover{background:var(--dsw-alias-interactive-bg-hover)}
       .dsh-codex-reasoning-effort-slider-heading{display:flex;gap:3px;justify-content:center;align-items:center;max-width:100%;height:20px;color:#3989e9;font-size:14px;line-height:20px}
@@ -71,6 +96,10 @@ window.__ModuleLoader__.load({
       .dsh-codex-reasoning-effort-slider-popup.message .dsh-codex-reasoning-effort-slider-model-link,.dsh-codex-reasoning-effort-slider-popup.message .dsh-codex-reasoning-effort-slider-tool{opacity:0;pointer-events:none}
       .dsh-codex-reasoning-effort-slider-popup.message .dsh-codex-reasoning-effort-slider-warning{opacity:1}
       .dsh-codex-reasoning-effort-slider-popup.message .dsh-codex-reasoning-effort-slider-warning span{animation:dsh-codex-reasoning-effort-slider-sweep 1.1s linear .2s 1 both}
+      /* 团队开关的进度/结果复用警告行；最多两行显示，避免长文案被 nowrap 截断。 */
+      .dsh-codex-reasoning-effort-slider-popup.compact .dsh-codex-reasoning-effort-slider-model-link,.dsh-codex-reasoning-effort-slider-popup.compact .dsh-codex-reasoning-effort-slider-reset{opacity:0;pointer-events:none;visibility:hidden}
+      .dsh-codex-reasoning-effort-slider-popup.compact .dsh-codex-reasoning-effort-slider-warning{opacity:1;top:22px;left:44px;right:12px;font-size:12px;line-height:16px;text-align:left}
+      .dsh-codex-reasoning-effort-slider-popup.compact .dsh-codex-reasoning-effort-slider-warning span{animation:none;display:-webkit-box;width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical;background:none;color:var(--dsw-alias-label-secondary);-webkit-text-fill-color:currentColor}
       @keyframes dsh-codex-reasoning-effort-slider-sweep{from{background-position:100% 0}to{background-position:0% 0}}
       .dsh-codex-reasoning-effort-slider-rail{position:absolute;left:12px;right:12px;top:65px;height:26px;border-radius:16px;background:var(--dsw-alias-border-l2);touch-action:none;cursor:grab}
       .dsh-codex-reasoning-effort-slider-rail.dragging{cursor:grabbing}
@@ -117,12 +146,19 @@ window.__ModuleLoader__.load({
       .dsh-codex-reasoning-effort-slider-error-text{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
       .dsh-codex-reasoning-effort-slider-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
       .dsh-codex-reasoning-effort-slider-noeffort{position:absolute;top:65px;left:12px;right:12px;text-align:center;font-size:12px;color:var(--dsw-alias-label-secondary)}
+      .dsh-codex-reasoning-effort-slider-team-dialog{width:min(440px,100%);max-height:100%}
+      .dsh-codex-reasoning-effort-slider-team-dialog-content{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+      .dsh-codex-reasoning-effort-slider-team-dialog-copy{min-width:0;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary);font-size:14px;line-height:22px}
+      .dsh-codex-reasoning-effort-slider-team-dialog-copy p{margin:0}
+      .dsh-codex-reasoning-effort-slider-team-dialog-copy p+p{margin-top:12px}
+      .dsh-codex-reasoning-effort-slider-team-dialog-error{color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}
     `;
     const settingsStyles = `
       .dsh-codex-reasoning-effort-slider-settings-page{display:flex;flex-direction:column;gap:16px;width:100%;max-width:760px;min-width:0;padding:8px 0;color:var(--dsw-alias-label-primary)}
       .dsh-codex-reasoning-effort-slider-settings-page-title{margin:0;font-size:18px;line-height:28px;font-weight:500}
       .dsh-codex-reasoning-effort-slider-settings-card{min-width:0;padding:0 16px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
       .dsh-codex-reasoning-effort-slider-settings-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0;font-family:var(--dsw-font-family)}
+      .dsh-codex-reasoning-effort-slider-settings-row+.dsh-codex-reasoning-effort-slider-settings-row{border-top:.5px solid var(--dsw-alias-border-l1)}
       .dsh-codex-reasoning-effort-slider-settings-copy{min-width:0}
       .dsh-codex-reasoning-effort-slider-settings-title{font-size:14px;line-height:20px;color:var(--dsw-alias-label-primary)}
       .dsh-codex-reasoning-effort-slider-settings-description{margin-top:4px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
@@ -137,6 +173,23 @@ window.__ModuleLoader__.load({
     const particleSeeds = [[17,15],[20,12],[28,18],[48,21],[69,23],[95,15],[112,20],
       [134,15],[138,24],[150,9],[165,20],[177,10],[190,22],[198,26],[217,15],
       [237,18],[254,12],[275,24],[290,14],[315,20]];
+    const FAST_BOLT_PATH = 'M14.4 2Q16 .2 15.8 2.5L15.1 8.5H20.5Q22 8.5 21 9.8L10.7 21.7Q9 23.4 9.2 21.2L10 14.2H4.2Q2.6 14.2 3.6 12.9L14.4 2Z';
+    function BoltGlyph({ trigger = false }) {
+      return h('svg', {
+        className: `dsh-codex-reasoning-effort-slider-${trigger ? 'trigger-bolt' : 'bolt'}`,
+        viewBox: '0 0 24 24', 'aria-hidden': true
+      }, h('path', { d: FAST_BOLT_PATH }));
+    }
+    function TeamGlyph({ trigger = false }) {
+      return h('svg', {
+        className: `dsh-codex-reasoning-effort-slider-${trigger ? 'trigger-team' : 'team'}`,
+        viewBox: '0 0 24 24', 'aria-hidden': true
+      },
+      h('path', { d: 'M12 8v4.2M12 12.2 6.4 15.6M12 12.2l5.6 3.4' }),
+      h('circle', { cx: 12, cy: 5.4, r: 2.4 }),
+      h('circle', { cx: 5.2, cy: 18, r: 2.2 }),
+      h('circle', { cx: 18.8, cy: 18, r: 2.2 }));
+    }
     function icon(name, small = false) {
       const paths = {
         chevron: 'm9 18 6-6-6-6', down: 'm6 9 6 6 6-6',
@@ -147,10 +200,12 @@ window.__ModuleLoader__.load({
       return h('svg', { className: `dsh-codex-reasoning-effort-slider-icon${small ? ' dsh-codex-reasoning-effort-slider-small' : ''}`, viewBox: '0 0 24 24', 'aria-hidden': true },
         h('path', { d: paths[name] || paths.model }));
     }
-    function Selector({ directory, load, select, available, locked, sessionId, t, useSession, readDeploymentDefault, useUltraLabel = () => undefined }) {
+    function Selector({ directory, load, select, setTeamMode, available, locked, sessionId, t, useSession, useProjection, useSessions, readDeploymentDefault, useUltraLabel = () => undefined, useTeamButton = () => undefined }) {
       const state = useSyncExternalStore(fn => directory.subscribe(fn), () => directory.getSnapshot());
       const ultraLabelSetting = useUltraLabel(value => value);
       const ultraLabelEnabled = ultraLabelSetting?.value?.ultraLabel === true;
+      const teamButtonSetting = useTeamButton(value => value);
+      const teamButtonEnabled = teamButtonSetting?.value?.teamButton === true;
       const [open, setOpen] = useState(false);
       const [present, setPresent] = useState(false);
       const [pane, setPane] = useState('effort');
@@ -161,15 +216,26 @@ window.__ModuleLoader__.load({
       const [message, setMessage] = useState(false);
       const [error, setError] = useState('');
       const [busy, setBusy] = useState(false);
+      const [teamLocal, setTeamLocal] = useState(null);
+      const [teamPending, setTeamPending] = useState(false);
+      const [confirmOpen, setConfirmOpen] = useState(false);
+      const [confirmSaving, setConfirmSaving] = useState(false);
+      const [confirmError, setConfirmError] = useState(null);
+      const [notice, setNotice] = useState('');
       const rootRef = useRef(null), popupRef = useRef(null), railRef = useRef(null);
       const canvasRef = useRef(null), burstRef = useRef(null), triggerRef = useRef(null);
       const previewRef = useRef(null), dragRef = useRef(false), dragPointerRef = useRef(null), mountedRef = useRef(true);
       const busyRef = useRef(false);
       const timersRef = useRef([]);
+      const noticeTimerRef = useRef(0);
       const latest = useRef({});
       const [queued, setQueued] = useState(null);
       const [deploymentDefault, setDeploymentDefault] = useState(null);
       const [deploymentDefaultReady, setDeploymentDefaultReady] = useState(typeof readDeploymentDefault !== 'function');
+      const teamProjection = useProjection('agentTeam');
+      const teamProjectionOn = teamProjection && typeof teamProjection.enabled === 'boolean' ? teamProjection.enabled : undefined;
+      const addressedSubagent = useSession(s => s.subagent !== null) ?? false;
+      const listedSubagent = useSessions(snapshot => snapshot.byId[sessionId]?.origin === 'subagent') ?? false;
       const sessionRunning = useSession(s => s.running) ?? false;
       const selection = state.pending || state.current;
       const group = state.groups.find(g => g.id === selection?.provider);
@@ -205,8 +271,12 @@ window.__ModuleLoader__.load({
       // 回合进行中先记下完整选择，等回合结束后再统一提交。
       // 运行状态来自宿主插槽提供的 useSession 标准属性，不再探测已移除的 sessions 服务方法。
       const disabled = Boolean(locked || !available || state.pending);
+      const teamOn = teamLocal !== null ? teamLocal : teamProjectionOn === true;
+      const showTeamButton = teamButtonEnabled && teamProjectionOn !== undefined && available
+        && !addressedSubagent && !listedSubagent;
+      const boostActive = showTeamButton ? teamOn : fast;
       const motion = useRef({ speed: 0, from: 0, target: 0, changedAt: 0, travel: 0, burst: 0 });
-      latest.current = { open: present, fast, ultra, pane, disabled };
+      latest.current = { open: present, visible: open, fast: boostActive, ultra, pane, disabled };
 
       useEffect(() => {
         if (!queued || disabled || sessionRunning || busyRef.current) return;
@@ -217,6 +287,14 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (available) load();
       }, [available, load]);
+      useEffect(() => {
+        if (teamProjectionOn !== undefined) setTeamLocal(null);
+      }, [teamProjectionOn]);
+      useEffect(() => {
+        if (showTeamButton) return;
+        clearTimeout(noticeTimerRef.current);
+        setNotice('');
+      }, [showTeamButton]);
       useEffect(() => {
         if (!open || typeof readDeploymentDefault !== 'function') return;
         let cancelled = false;
@@ -242,10 +320,12 @@ window.__ModuleLoader__.load({
         return () => {
           mountedRef.current = false;
           timersRef.current.forEach(clearTimeout);
+          clearTimeout(noticeTimerRef.current);
         };
       }, []);
       function enterUltra() {
         timersRef.current.forEach(clearTimeout);
+        clearTeamFeedback();
         setMessage(true);
         timersRef.current = [
           setTimeout(() => { motion.current.burst = performance.now(); }, 220),
@@ -309,9 +389,91 @@ window.__ModuleLoader__.load({
         }
         void commit(selectionWithEffort(selection.provider, selection.model, id));
       }
+      function clearTeamFeedback() {
+        clearTimeout(noticeTimerRef.current);
+        setNotice('');
+      }
+      function showNotice(text, duration) {
+        clearTimeout(noticeTimerRef.current);
+        setNotice(text);
+        if (duration) {
+          noticeTimerRef.current = setTimeout(() => {
+            if (mountedRef.current) setNotice('');
+          }, duration);
+        }
+      }
+      function closeDisableConfirm() {
+        if (confirmSaving) return;
+        setConfirmOpen(false);
+        setConfirmError(null);
+      }
+      async function confirmDisableTeam() {
+        if (confirmSaving) return;
+        setConfirmError(null);
+        setConfirmSaving(true);
+        // 投影回来之前先用本地值隐藏开启动画。
+        setTeamLocal(false);
+        try {
+          const failure = await (typeof setTeamMode === 'function'
+            ? setTeamMode(false)
+            : Promise.reject(new Error(t('teamFail'))));
+          if (failure) throw new Error(String(failure));
+          if (mountedRef.current) setConfirmOpen(false);
+        } catch (cause) {
+          if (typeof console !== 'undefined') console.warn('[effort-slider] team disable failed', cause);
+          const message = String((cause && cause.message) || cause || '');
+          if (mountedRef.current) {
+            // 宿主可能已写入关闭选择却在持久化时失败；交还 agentTeam 投影。
+            setTeamLocal(null);
+            setConfirmError(message);
+          }
+        } finally {
+          if (mountedRef.current) setConfirmSaving(false);
+        }
+      }
+      async function toggleTeam() {
+        if (teamPending || busyRef.current || locked) return;
+        if (teamOn) {
+          // 与原生智能体团队设置一致：先退出模型菜单，再弹出全屏确认。
+          close();
+          setConfirmError(null);
+          setConfirmOpen(true);
+          return;
+        }
+        clearTimeout(noticeTimerRef.current);
+        setTeamPending(true);
+        // 乐观切换：投影回来之前先用本地值渲染，避免连点或弹层闪烁。
+        setTeamLocal(true);
+        // 本地切换通常很快：慢的时候才显示「正在…」，避免文字连闪。
+        const slowTimer = setTimeout(() => {
+          if (mountedRef.current && latest.current.visible) setNotice(t('teamTurningOn'));
+        }, 400);
+        timersRef.current.push(slowTimer);
+        try {
+          const failure = await (typeof setTeamMode === 'function'
+            ? setTeamMode(true)
+            : Promise.reject(new Error(t('teamFail'))));
+          if (failure) throw new Error(String(failure));
+          if (mountedRef.current && latest.current.visible) showNotice(t('teamOn'), 1500);
+        } catch (cause) {
+          if (typeof console !== 'undefined') console.warn('[effort-slider] team toggle failed', cause);
+          const message = String((cause && cause.message) || cause || '');
+          // 宿主可能已写入选择却在持久化时失败；清除乐观值，让 agentTeam 投影决定最终显示。
+          if (mountedRef.current) setTeamLocal(null);
+          if (mountedRef.current && latest.current.visible) {
+            showNotice(/busy|running|generat|stream|in.?progress|locked|replying|turn/i.test(message) ? t('teamBusy') : t('teamFail'), 3000);
+          }
+        } finally {
+          clearTimeout(slowTimer);
+          if (mountedRef.current) {
+            setTeamPending(false);
+          }
+        }
+      }
       function close() {
         discardDrag();
         setOpen(false);
+        clearTeamFeedback();
         triggerRef.current?.focus({ preventScroll: true });
       }
       useLayoutEffect(() => {
@@ -488,7 +650,7 @@ window.__ModuleLoader__.load({
         options[next].focus({ preventScroll: true });
         options[next].scrollIntoView({ block: 'nearest' });
       }
-      const classes = `dsh-codex-reasoning-effort-slider-popup${!open ? ' closed' : ''}${ultra ? ' ultra' : ''}${fast ? ' fast-mode' : ''}${message ? ' message' : ''}${disabled ? ' locked' : ''}`;
+      const classes = `dsh-codex-reasoning-effort-slider-popup${!open ? ' closed' : ''}${ultra ? ' ultra' : ''}${boostActive ? ' fast-mode' : ''}${message ? ' message' : ''}${notice ? ' compact' : ''}${disabled ? ' locked' : ''}`;
       const status = error || state.error || '';
       function effortLabel(id) {
         if (id === undefined) return '';
@@ -520,17 +682,26 @@ window.__ModuleLoader__.load({
         'aria-hidden': !open, inert: !open ? true : undefined, style: { '--dsh-codex-reasoning-effort-slider-height': `${pane === 'models' ? menuHeight : 104}px` } },
           modelsView,
           h('div', { className: `dsh-codex-reasoning-effort-slider-pane dsh-codex-reasoning-effort-slider-main${pane !== 'effort' ? ' hidden' : ''}`, inert: pane !== 'effort' ? true : undefined },
-            h('button', { className: `dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-fast${fast ? ' active' : ''}`, 'aria-label': t('fast'), 'aria-pressed': fast, onClick: () => setFast(!fast) },
-              h('svg', { className: 'dsh-codex-reasoning-effort-slider-bolt', viewBox: '0 0 24 24', 'aria-hidden': true },
-                h('path', { d: 'M14.4 2Q16 .2 15.8 2.5L15.1 8.5H20.5Q22 8.5 21 9.8L10.7 21.7Q9 23.4 9.2 21.2L10 14.2H4.2Q2.6 14.2 3.6 12.9L14.4 2Z' })),
+            h('button', {
+              className: `dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-fast${boostActive ? ' active' : ''}`,
+              'aria-label': showTeamButton ? t('team') : t('fast'), 'aria-pressed': boostActive,
+              'aria-busy': showTeamButton ? teamPending : undefined, title: showTeamButton ? t('team') : undefined,
+              'aria-disabled': showTeamButton && teamPending ? true : undefined,
+              disabled: showTeamButton ? Boolean(locked) : undefined,
+              onClick: showTeamButton ? toggleTeam : () => setFast(!fast)
+            },
+              showTeamButton ? h(TeamGlyph) : h(BoltGlyph),
               h('span', { className: 'dsh-codex-reasoning-effort-slider-tooltip', role: 'tooltip' },
-                h('span', null, t('fast')), h('span', null, t('usage')), h('span', null, t('visual')))),
+                h('span', null, showTeamButton ? t('team') : t('fast')),
+                h('span', null, t('usage')),
+                h('span', null, showTeamButton ? t('teamHint') : t('visual')))),
             h('button', { className: 'dsh-codex-reasoning-effort-slider-model-link', onClick: () => setPane('models'), 'aria-label': t('model'), title: modelName },
               h('span', { className: 'dsh-codex-reasoning-effort-slider-heading' }, currentLabel || t('choose'), icon('chevron', true)),
               h('span', { className: 'dsh-codex-reasoning-effort-slider-model' }, modelName)),
-            h('div', { className: 'dsh-codex-reasoning-effort-slider-warning' }, h('span', null, t('warning'))),
+            h('div', { className: 'dsh-codex-reasoning-effort-slider-warning', id: 'dsh-codex-reasoning-effort-slider-warning' },
+              h('span', { title: notice || undefined }, notice || t('warning'))),
             h('button', { className: 'dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-reset', disabled: busy || !model?.reasoning || !deploymentDefaultReady, 'aria-label': t('reset'),
-              onClick: () => { setFast(false); chooseEffort(defaultEffort); }
+              onClick: () => { clearTeamFeedback(); if (!showTeamButton) setFast(false); chooseEffort(defaultEffort); }
             }, icon('reset'), h('span', { className: 'dsh-codex-reasoning-effort-slider-tooltip', role: 'tooltip' }, t('reset'))),
             sliderEfforts.length ? h('div', { className: `dsh-codex-reasoning-effort-slider-rail${dragging ? ' dragging' : ''}`, ref: railRef,
               'data-effort': displayed || '', 'data-provider-default': displayed === PROVIDER_DEFAULT ? '' : undefined, 'data-locked': locked ? '' : undefined,
@@ -547,21 +718,37 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsh-codex-reasoning-effort-slider-sparks' }, h('canvas', { ref: canvasRef, className: 'dsh-codex-reasoning-effort-slider-particles', width: 496, height: 52 })),
             h('div', { className: 'dsh-codex-reasoning-effort-slider-knob' }), h('canvas', { ref: burstRef, className: 'dsh-codex-reasoning-effort-slider-burst', width: 144, height: 144 }))
               : h('div', { className: 'dsh-codex-reasoning-effort-slider-noeffort' }, t('unsupported'))),
+          h('div', { className: 'dsh-codex-reasoning-effort-slider-sr', role: 'status', 'aria-live': 'polite', 'aria-atomic': true }, notice),
           busy ? h('div', { className: 'dsh-codex-reasoning-effort-slider-sr', role: 'status' }, t('busy')) : null,
           status ? h('div', { className: 'dsh-codex-reasoning-effort-slider-status dsh-codex-reasoning-effort-slider-error', role: 'alert' },
             h('span', { className: 'dsh-codex-reasoning-effort-slider-error-text', title: status }, status),
             h('button', { className: 'dsh-codex-reasoning-effort-slider-menu-back', 'aria-label': t('retry'), title: t('retry'),
               onClick: () => { setError(''); load(); } }, icon('reset', true))) : null);
+      const disableModal = h(Modal, {
+        open: confirmOpen, tone: 'warning', title: t('disableTitle'), closeLabel: t('disableClose'),
+        onClose: closeDisableConfirm,
+        className: 'dsh-codex-reasoning-effort-slider-team-dialog',
+        contentClassName: 'dsh-codex-reasoning-effort-slider-team-dialog-content',
+        footer: h(React.Fragment, null,
+          h(Button, { variant: 'outline', disabled: confirmSaving, 'data-modal-autofocus': true, onClick: closeDisableConfirm }, t('disableCancel')),
+          h(Button, { variant: 'primary', disabled: confirmSaving, onClick: confirmDisableTeam }, t('disableConfirm')))
+      }, h('div', { className: 'dsh-codex-reasoning-effort-slider-team-dialog-copy' },
+        h('p', null, t('disableDescription')),
+        h('p', null, t('disableWarning')),
+        confirmError !== null
+          ? h('p', { role: 'alert', className: 'dsh-codex-reasoning-effort-slider-team-dialog-error' },
+            t('teamSaveFailed', { message: confirmError || t('teamFail') }))
+          : null));
       return h('div', { className: 'dsh-codex-reasoning-effort-slider-root', ref: rootRef, 'data-dsh-codex-reasoning-effort-slider-session': true },
         h('style', null, styles),
+        disableModal,
         h('button', { className: `dsh-codex-reasoning-effort-slider-trigger${savedEffort !== undefined && savedEffort === topEffort ? ' ultra' : ''}`, ref: triggerRef, disabled,
-          'aria-label': `${modelName} ${triggerLabel}`, 'aria-expanded': open, 'aria-haspopup': 'dialog', 'aria-busy': busy,
+          'aria-label': `${modelName} ${triggerLabel}${showTeamButton && teamOn ? ` ${t('teamOn')}` : ''}`, 'aria-expanded': open, 'aria-haspopup': 'dialog', 'aria-busy': busy,
           onClick: () => {
             if (open) close();
             else { setPane(model ? 'effort' : 'models'); setOpen(true); load(); }
           }
-        }, fast ? h('svg', { className: 'dsh-codex-reasoning-effort-slider-trigger-bolt', viewBox: '0 0 24 24', 'aria-hidden': true },
-          h('path', { d: 'M14.4 2Q16 .2 15.8 2.5L15.1 8.5H20.5Q22 8.5 21 9.8L10.7 21.7Q9 23.4 9.2 21.2L10 14.2H4.2Q2.6 14.2 3.6 12.9L14.4 2Z' })) : null,
+        }, boostActive ? (showTeamButton ? h(TeamGlyph, { trigger: true }) : h(BoltGlyph, { trigger: true })) : null,
         h('span', { className: 'dsh-codex-reasoning-effort-slider-compact' }, icon('model')),
         h('span', { className: 'dsh-codex-reasoning-effort-slider-caption' }, modelName,
           triggerLabel ? h('span', { className: 'dsh-codex-reasoning-effort-slider-trigger-effort' }, ` ${triggerLabel}`) : null), icon('down', true)),
@@ -589,20 +776,50 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-copy' },
           h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-title' }, t('ultraLabelTitle')),
           h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-description', id: 'dsh-codex-reasoning-effort-slider-ultra-label-description' }, t('ultraLabelDescription')),
-          failed ? h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-error', role: 'alert' }, t('ultraLabelFailed')) : null),
+          failed ? h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-error', role: 'alert' }, t('settingsFailed')) : null),
         h('button', {
           type: 'button', role: 'switch', 'aria-checked': enabled, 'aria-label': t('ultraLabelTitle'),
           'aria-describedby': 'dsh-codex-reasoning-effort-slider-ultra-label-description',
           disabled, className: 'dsh-codex-reasoning-effort-slider-settings-switch', onClick: toggle
+      }, h('span', { className: 'dsh-codex-reasoning-effort-slider-settings-switch-thumb' })));
+    }
+    function TeamButtonRow({ useTeamButton = () => undefined, setTeamButton = async () => false, t }) {
+      const setting = useTeamButton(value => value);
+      const [busy, setBusy] = useState(false);
+      const [failed, setFailed] = useState(false);
+      const enabled = setting?.value?.teamButton === true;
+      const disabled = busy || !setting || setting.status !== 'ready' || !setting.writable;
+      function toggle() {
+        if (disabled) return;
+        setFailed(false);
+        setBusy(true);
+        Promise.resolve().then(() => setTeamButton(!enabled)).then((accepted) => {
+          setFailed(accepted === false);
+        }, () => {
+          setFailed(true);
+        }).finally(() => {
+          setBusy(false);
+        });
+      }
+      return h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-row' },
+        h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-copy' },
+          h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-title' }, t('teamButtonTitle')),
+          h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-description', id: 'dsh-codex-reasoning-effort-slider-team-button-description' }, t('teamButtonDescription')),
+          failed ? h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-error', role: 'alert' }, t('settingsFailed')) : null),
+        h('button', {
+          type: 'button', role: 'switch', 'aria-checked': enabled, 'aria-label': t('teamButtonTitle'),
+          'aria-describedby': 'dsh-codex-reasoning-effort-slider-team-button-description',
+          disabled, className: 'dsh-codex-reasoning-effort-slider-settings-switch', onClick: toggle
         }, h('span', { className: 'dsh-codex-reasoning-effort-slider-settings-switch-thumb' })));
     }
-    function SettingsPage({ useUltraLabel, setUltraLabel, t }) {
+    function SettingsPage({ useUltraLabel, setUltraLabel, useTeamButton, setTeamButton, t }) {
       return h(React.Fragment, null,
         h('style', null, settingsStyles),
         h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-page' },
           h('h2', { className: 'dsh-codex-reasoning-effort-slider-settings-page-title' }, t('sectionLabel')),
           h('div', { className: 'dsh-codex-reasoning-effort-slider-settings-card' },
-            h(UltraLabelRow, { useUltraLabel, setUltraLabel, t }))));
+            h(UltraLabelRow, { useUltraLabel, setUltraLabel, t }),
+            h(TeamButtonRow, { useTeamButton, setTeamButton, t }))));
     }
     function SectionIcon({ size = 16 }) {
       return h('svg', {
@@ -616,6 +833,15 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.locale.register(NS, { zh, en }));
         const t = ctx.locale.bind(NS);
         const configForm = ctx.configForms.get(SETTINGS_ENTRY);
+        // Agent Teams 是可选能力：不要把它放进静态 inject，否则未提供该服务的
+        // DSH 组合会连整个滑块插件都无法加载。这里惰性读取，缺失时保留 Fast。
+        const teamRemote = () => {
+          try {
+            return typeof ctx.get === 'function' ? ctx.get('remote.agentTeams') : undefined;
+          } catch {
+            return undefined;
+          }
+        };
         ctx.effect(() => ctx.configForms.whileServed([SETTINGS_ENTRY], () => {
           const disposeSection = ctx.slots.inject('settings.section', () => ctx.slots.register({
             name: 'settings.section',
@@ -624,8 +850,9 @@ window.__ModuleLoader__.load({
             label: () => t('sectionLabel'),
             locale: NS,
             inject: () => ({
-              hooks: { ultraLabel: configForm },
-              setUltraLabel: enabled => configForm.set(ULTRA_LABEL_FIELD, enabled)
+              hooks: { ultraLabel: configForm, teamButton: configForm },
+              setUltraLabel: enabled => configForm.set(ULTRA_LABEL_FIELD, enabled),
+              setTeamButton: enabled => configForm.set(TEAM_BUTTON_FIELD, enabled)
             })
           }, SettingsPage));
           const disposeIcon = ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
@@ -646,9 +873,16 @@ window.__ModuleLoader__.load({
             const address = ctx.sessions.subagentAddress(sessionId);
             const available = address === undefined || address.mode === 'continuable';
             return {
-              available, directory: directory.store, sessionId, hooks: { ultraLabel: configForm },
+              available, directory: directory.store, sessionId, hooks: { ultraLabel: configForm, teamButton: configForm },
               load: () => { if (available) directory.load().catch(() => {}); },
               select: selection => available ? directory.select(selection) : Promise.resolve(undefined),
+              setTeamMode: enabled => {
+                const teams = teamRemote();
+                if (!teams) return Promise.resolve('unavailable');
+                return teams.setEnabled(sessionId, enabled).then(response => (
+                  response && response.ok ? null : ((response && response.error && response.error.message) || 'unavailable')
+                ));
+              },
               readDeploymentDefault: async () => {
                 const response = await ctx.remote.models.catalog();
                 return response.ok ? response.value.default : undefined;

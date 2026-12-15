@@ -1,7 +1,8 @@
 import z from '@deepseek-ai/schemastery';
 
 export const Config = z.object({
-  ultraLabel: z.boolean().default(false).volatile()
+  ultraLabel: z.boolean().default(false).volatile(),
+  teamButton: z.boolean().default(false).volatile()
 });
 
 export function apply(ctx) {
