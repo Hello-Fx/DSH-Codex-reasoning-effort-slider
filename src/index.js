@@ -11,7 +11,7 @@ import { Selector } from './selector/Selector.js';
 import { SettingsPage } from './settings/SettingsPage.js';
 
 export default {
-  inject: ['slots', 'modelDirectories', 'sessions', 'locale', 'remote', 'remote.models', 'configForms'],
+  inject: ['slots', 'modelDirectories', 'sessions', 'locale', 'remote', 'remote:models', 'configForms'],
   apply(ctx) {
     ctx.effect(() => ctx.locale.register(NS, { zh, en }));
     const t = ctx.locale.bind(NS);
@@ -21,7 +21,7 @@ export default {
     // DSH 组合会连整个滑块插件都无法加载。这里惰性读取，缺失时保留 Fast。
     const teamRemote = () => {
       try {
-        return typeof ctx.get === 'function' ? ctx.get('remote.agentTeams') : undefined;
+        return typeof ctx.get === 'function' ? ctx.get('remote:agentTeams') : undefined;
       } catch {
         return undefined;
       }
@@ -60,12 +60,17 @@ export default {
           available, directory: directory.store, sessionId, hooks: { ultraLabel: configForm, teamButton: configForm },
           load: () => { if (available) directory.load().catch(() => {}); },
           select: selection => available ? directory.select(selection) : Promise.resolve(undefined),
-          setTeamMode: enabled => {
+          setTeamMode: async enabled => {
             const teams = teamRemote();
-            if (!teams) return Promise.resolve('unavailable');
-            return teams.setEnabled(sessionId, enabled).then(response => (
-              response && response.ok ? null : ((response && response.error && response.error.message) || 'unavailable')
-            ));
+            if (!teams) return t('teamFail');
+            const response = await teams.setEnabled(sessionId, enabled);
+            if (!response || !response.ok) {
+              return (response && response.error && response.error.message) || t('teamFail');
+            }
+            // DSH 0.4 起团队开关同时保存新根会话的默认值，与原生菜单保持一致。
+            const settings = ctx.configForms.get('agent-team');
+            const saved = await settings.set('defaultEnabled', enabled).catch(() => false);
+            return saved === false ? t('teamDefaultFailed') : null;
           },
           readDeploymentDefault: async () => {
             const response = await ctx.remote.models.catalog();

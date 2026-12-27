@@ -67,6 +67,7 @@ window.__ModuleLoader__.load({
         teamTurningOn: "正在开启团队…",
         teamOn: "已开启智能体团队协作",
         teamFail: "无法确认智能体团队协作设置已保存，请重试",
+        teamDefaultFailed: "本次会话已切换，无法确认新会话的默认值是否已保存",
         teamSaveFailed: "无法确认智能体团队协作设置已保存，请重试：{message}",
         disableTitle: "确认关闭智能体团队协作？",
         disableDescription: "对话过程中关闭智能体团队协作，将停止共享任务工具和团队协调指令。",
@@ -105,6 +106,7 @@ window.__ModuleLoader__.load({
         teamTurningOn: "Turning teamwork on…",
         teamOn: "Agent teamwork on",
         teamFail: "Could not confirm Agent teamwork was saved. Try again.",
+        teamDefaultFailed: "Team mode changed for this session. Could not confirm the default was saved for new sessions.",
         teamSaveFailed: "Could not confirm the agent teamwork setting was saved. Try again: {message}",
         disableTitle: "Disable agent teamwork?",
         disableDescription: "Disabling agent teamwork during a conversation stops the use of shared task tools and team coordination instructions.",
@@ -674,7 +676,8 @@ window.__ModuleLoader__.load({
             const message2 = errorText(cause);
             if (mountedRef.current) setTeamLocal(null);
             if (mountedRef.current && latest.current.visible) {
-              showNotice(/busy|running|generat|stream|in.?progress|locked|replying|turn/i.test(message2) ? t("teamBusy") : t("teamFail"), 3e3);
+              const busy2 = /busy|running|generat|stream|in.?progress|locked|replying|turn/i.test(message2);
+              showNotice(busy2 ? t("teamBusy") : message2 === t("teamDefaultFailed") ? message2 : t("teamFail"), 3e3);
             }
           } finally {
             clearTimeout(slowTimer);
@@ -1056,7 +1059,7 @@ window.__ModuleLoader__.load({
 
       // src/index.js
       var index_default = {
-        inject: ["slots", "modelDirectories", "sessions", "locale", "remote", "remote.models", "configForms"],
+        inject: ["slots", "modelDirectories", "sessions", "locale", "remote", "remote:models", "configForms"],
         apply(ctx) {
           ctx.effect(() => ctx.locale.register(NS, { zh, en }));
           const t = ctx.locale.bind(NS);
@@ -1064,7 +1067,7 @@ window.__ModuleLoader__.load({
           const configForm = ctx.configForms.get(SETTINGS_ENTRY);
           const teamRemote = () => {
             try {
-              return typeof ctx.get === "function" ? ctx.get("remote.agentTeams") : void 0;
+              return typeof ctx.get === "function" ? ctx.get("remote:agentTeams") : void 0;
             } catch {
               return void 0;
             }
@@ -1112,10 +1115,16 @@ window.__ModuleLoader__.load({
                   });
                 },
                 select: (selection) => available ? directory.select(selection) : Promise.resolve(void 0),
-                setTeamMode: (enabled) => {
+                setTeamMode: async (enabled) => {
                   const teams = teamRemote();
-                  if (!teams) return Promise.resolve("unavailable");
-                  return teams.setEnabled(sessionId, enabled).then((response) => response && response.ok ? null : response && response.error && response.error.message || "unavailable");
+                  if (!teams) return t("teamFail");
+                  const response = await teams.setEnabled(sessionId, enabled);
+                  if (!response || !response.ok) {
+                    return response && response.error && response.error.message || t("teamFail");
+                  }
+                  const settings = ctx.configForms.get("agent-team");
+                  const saved = await settings.set("defaultEnabled", enabled).catch(() => false);
+                  return saved === false ? t("teamDefaultFailed") : null;
                 },
                 readDeploymentDefault: async () => {
                   const response = await ctx.remote.models.catalog();

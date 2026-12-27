@@ -257,7 +257,8 @@ export function Selector({ directory, load, select, setTeamMode, available, lock
       // 宿主可能已写入选择却在持久化时失败；清除乐观值，让 agentTeam 投影决定最终显示。
       if (mountedRef.current) setTeamLocal(null);
       if (mountedRef.current && latest.current.visible) {
-        showNotice(/busy|running|generat|stream|in.?progress|locked|replying|turn/i.test(message) ? t('teamBusy') : t('teamFail'), 3000);
+        const busy = /busy|running|generat|stream|in.?progress|locked|replying|turn/i.test(message);
+        showNotice(busy ? t('teamBusy') : message === t('teamDefaultFailed') ? message : t('teamFail'), 3000);
       }
     } finally {
       clearTimeout(slowTimer);
